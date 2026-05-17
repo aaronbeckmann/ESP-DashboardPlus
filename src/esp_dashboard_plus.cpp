@@ -21,7 +21,7 @@ ESPDashboardPlus::ESPDashboardPlus(const char* title)
     : _cards(nullptr), _maxCards(0), _cardCount(0),
       _groupCount(0), _server(nullptr),
       _enableOTA(true), _enableConsole(true),
-      _lastHeartbeatUs(0),
+      _lastHeartbeatMs(0),
       _otaHandle(nullptr), _otaPartition(nullptr),
       _otaSize(0), _otaReceived(0),
       _htmlData(nullptr), _htmlSize(0)
@@ -82,8 +82,8 @@ esp_err_t ESPDashboardPlus::begin(const uint8_t* htmlData, size_t htmlSize,
 
 void ESPDashboardPlus::loop() {
     int64_t now = _millis();
-    if (now - _lastHeartbeatUs >= 2500) {
-        _lastHeartbeatUs = now;
+    if (now - _lastHeartbeatMs >= 2500) {
+        _lastHeartbeatMs = now;
 
         cJSON* doc = cJSON_CreateObject();
         cJSON_AddStringToObject(doc, "type", "heartbeat");

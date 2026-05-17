@@ -300,7 +300,7 @@ private:
     bool  _enableOTA;
     bool  _enableConsole;
 
-    int64_t _lastHeartbeatUs;
+    int64_t _lastHeartbeatMs;
 
     std::function<void(const char*)> _onCommandCb;
 
