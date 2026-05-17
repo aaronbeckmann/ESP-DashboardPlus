@@ -8,6 +8,7 @@ Tries Python 'cryptography' library first; falls back to shelling out to openssl
 """
 import sys
 import os
+import subprocess
 from pathlib import Path
 
 
@@ -25,14 +26,15 @@ def _generate_with_cryptography(cert_path: Path, key_path: Path) -> None:
         x509.NameAttribute(NameOID.ORGANIZATION_NAME, "ESP Dashboard"),
     ])
 
+    now = datetime.datetime.now(datetime.timezone.utc)
     cert = (
         x509.CertificateBuilder()
         .subject_name(name)
         .issuer_name(name)
         .public_key(key.public_key())
         .serial_number(x509.random_serial_number())
-        .not_valid_before(datetime.datetime.utcnow())
-        .not_valid_after(datetime.datetime.utcnow() + datetime.timedelta(days=3650))
+        .not_valid_before(now)
+        .not_valid_after(now + datetime.timedelta(days=3650))
         .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
         .sign(key, hashes.SHA256())
     )
@@ -77,8 +79,14 @@ def main() -> int:
         _generate_with_openssl(cert_path, key_path)
         print(f"[gen_cert] Generated via openssl: {cert_path}")
         return 0
-    except Exception as exc:
-        print(f"[gen_cert] ERROR: {exc}", file=sys.stderr)
+    except subprocess.CalledProcessError as exc:
+        detail = exc.stderr.decode(errors="replace") if exc.stderr else str(exc)
+        print(f"[gen_cert] ERROR: openssl failed: {detail}", file=sys.stderr)
+        print("[gen_cert] Install 'cryptography' (pip install cryptography) or ensure openssl is working",
+              file=sys.stderr)
+        return 1
+    except FileNotFoundError:
+        print("[gen_cert] ERROR: openssl not found on PATH", file=sys.stderr)
         print("[gen_cert] Install 'cryptography' (pip install cryptography) or add 'openssl' to PATH",
               file=sys.stderr)
         return 1

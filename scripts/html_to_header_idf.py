@@ -26,6 +26,9 @@ def main() -> int:
         return 1
 
     html_bytes   = input_path.read_bytes()
+    if not html_bytes:
+        print(f"[html_to_header_idf] ERROR: {input_path} is empty", file=sys.stderr)
+        return 1
     compressed   = gzip.compress(html_bytes, compresslevel=9)
     content_hash = hashlib.md5(html_bytes).hexdigest()[:8]
 
