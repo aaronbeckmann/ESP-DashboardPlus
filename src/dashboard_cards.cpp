@@ -292,6 +292,11 @@ cJSON* cards_to_cjson(const DashboardCardEntry* e) {
         cJSON_AddStringToObject(cfg, "variant", variant_to_str(e->variant));
         break;
 
+    case CardType::CONSOLE:
+        cJSON_AddBoolToObject(cfg, "autoScroll", true);
+        cJSON_AddItemToObject(cfg, "logs", cJSON_CreateArray());
+        break;
+
     case CardType::OTA:
         cJSON_AddNumberToObject(cfg, "maxSize", 4);
         break;
