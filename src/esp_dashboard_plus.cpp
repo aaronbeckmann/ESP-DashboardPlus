@@ -210,3 +210,193 @@ void ESPDashboardPlus::_sendInitToClient(httpd_req_t* req) {
 void ESPDashboardPlus::_onClientConnect(httpd_req_t* req) {
     _sendInitToClient(req);
 }
+
+// --- Base64 decode (reused from original library) ----------------------------
+
+static size_t _b64_decoded_len(const char* input, size_t inLen) {
+    if (inLen < 2) return 0;
+    size_t padding = 0;
+    if (inLen >= 1 && input[inLen - 1] == '=') padding++;
+    if (inLen >= 2 && input[inLen - 2] == '=') padding++;
+    return (inLen * 3 / 4) - padding;
+}
+
+static void _b64_decode(const char* input, size_t inLen, uint8_t* output) {
+    static const char* b64chars =
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    size_t j = 0;
+    uint32_t buf = 0;
+    int bits = 0;
+    for (size_t i = 0; i < inLen; i++) {
+        char c = input[i];
+        if (c == '=') break;
+        const char* p = strchr(b64chars, c);
+        if (!p) continue;
+        buf = (buf << 6) | (uint32_t)(p - b64chars);
+        bits += 6;
+        if (bits >= 8) {
+            bits -= 8;
+            output[j++] = (uint8_t)((buf >> bits) & 0xFF);
+        }
+    }
+}
+
+// --- _handleWebSocketMessage() -----------------------------------------------
+
+void ESPDashboardPlus::_handleWebSocketMessage(const char* data, size_t len) {
+    if (!data || len == 0) return;
+
+    cJSON* doc = cJSON_ParseWithLength(data, len);
+    if (!doc) {
+        ESP_LOGW(TAG, "WS JSON parse failed");
+        return;
+    }
+
+    cJSON* typeItem = cJSON_GetObjectItem(doc, "type");
+    if (!typeItem || !cJSON_IsString(typeItem)) {
+        cJSON_Delete(doc);
+        return;
+    }
+    const char* type = typeItem->valuestring;
+
+    if (strcmp(type, "init") == 0) {
+        cJSON_Delete(doc);
+        return;
+    }
+
+    if (strcmp(type, "action") == 0) {
+        cJSON* cardIdItem = cJSON_GetObjectItem(doc, "cardId");
+        cJSON* actionItem = cJSON_GetObjectItem(doc, "action");
+        cJSON* dataObj    = cJSON_GetObjectItem(doc, "data");
+        if (!cardIdItem || !actionItem) { cJSON_Delete(doc); return; }
+
+        const char* cardId = cardIdItem->valuestring;
+        const char* action = actionItem->valuestring;
+        DashboardCardEntry* e = _findById(cardId);
+
+        if (e) {
+            if (strcmp(action, "click") == 0 || strcmp(action, "confirm") == 0) {
+                if (e->onButton) e->onButton();
+            } else if (strcmp(action, "change") == 0 || strcmp(action, "submit") == 0) {
+                cJSON* val = dataObj ? cJSON_GetObjectItem(dataObj, "value") : nullptr;
+                if (val && cJSON_IsString(val) && e->onInput)
+                    e->onInput(val->valuestring);
+                if (val && cJSON_IsBool(val) && e->onToggle)
+                    e->onToggle(cJSON_IsTrue(val));
+                if (val && cJSON_IsNumber(val) && e->onSlider)
+                    e->onSlider((int)val->valuedouble);
+            } else if (strcmp(action, "color") == 0) {
+                cJSON* col = dataObj ? cJSON_GetObjectItem(dataObj, "color") : nullptr;
+                if (col && e->onColor) e->onColor(col->valuestring);
+            } else if (strcmp(action, "timezone") == 0 && dataObj) {
+                cJSON* tz  = cJSON_GetObjectItem(dataObj, "timezone");
+                cJSON* off = cJSON_GetObjectItem(dataObj, "offset");
+                cJSON* ofs = cJSON_GetObjectItem(dataObj, "offsetString");
+                if (tz && e->onTimezone) {
+                    e->onTimezone(
+                        tz->valuestring,
+                        off ? (int)off->valuedouble : 0,
+                        ofs ? ofs->valuestring : "");
+                    snprintf(e->data.timezone.value, sizeof(e->data.timezone.value),
+                             "%s", tz->valuestring);
+                }
+            } else if (strcmp(action, "location") == 0 && dataObj) {
+                cJSON* lat = cJSON_GetObjectItem(dataObj, "latitude");
+                cJSON* lon = cJSON_GetObjectItem(dataObj, "longitude");
+                if (lat && lon) {
+                    e->data.location.latitude  = (float)lat->valuedouble;
+                    e->data.location.longitude = (float)lon->valuedouble;
+                    if (e->onLocation)
+                        e->onLocation(e->data.location.latitude,
+                                      e->data.location.longitude);
+                }
+            } else if (strcmp(action, "date") == 0) {
+                cJSON* val = dataObj ? cJSON_GetObjectItem(dataObj, "value") : nullptr;
+                if (val && cJSON_IsString(val)) {
+                    snprintf(e->data.date_field.value, sizeof(e->data.date_field.value),
+                             "%s", val->valuestring);
+                    if (e->onDate) e->onDate(val->valuestring);
+                }
+            } else if (strcmp(action, "time") == 0) {
+                cJSON* val = dataObj ? cJSON_GetObjectItem(dataObj, "value") : nullptr;
+                if (val && cJSON_IsString(val)) {
+                    snprintf(e->data.time_field.value, sizeof(e->data.time_field.value),
+                             "%s", val->valuestring);
+                    if (e->onTime) e->onTime(val->valuestring);
+                }
+            } else if (strcmp(action, "dropdown") == 0) {
+                cJSON* val = dataObj ? cJSON_GetObjectItem(dataObj, "value") : nullptr;
+                if (val && cJSON_IsString(val)) {
+                    snprintf(e->data.dropdown.value, sizeof(e->data.dropdown.value),
+                             "%s", val->valuestring);
+                    if (e->onDropdown) e->onDropdown(val->valuestring);
+                }
+            }
+
+            if (_enableOTA) {
+                if (strcmp(action, "ota_start") == 0 && dataObj) {
+                    cJSON* sz = cJSON_GetObjectItem(dataObj, "size");
+                    if (sz) {
+                        _otaSize     = (size_t)sz->valuedouble;
+                        _otaReceived = 0;
+                        ota_begin(_otaSize);
+                    }
+                } else if (strcmp(action, "ota_chunk") == 0 && dataObj) {
+                    cJSON* b64 = cJSON_GetObjectItem(dataObj, "data");
+                    if (b64 && ota_in_progress()) {
+                        size_t dlen = _b64_decoded_len(b64->valuestring,
+                                                       strlen(b64->valuestring));
+                        if (dlen > 0) {
+                            auto* decoded = new uint8_t[dlen];
+                            _b64_decode(b64->valuestring, strlen(b64->valuestring), decoded);
+                            ota_write(decoded, dlen);
+                            _otaReceived += dlen;
+                            delete[] decoded;
+                        }
+                    }
+                } else if (strcmp(action, "ota_end") == 0) {
+                    ota_end(_otaSize, _otaReceived);
+                }
+            }
+        }
+        cJSON_Delete(doc);
+        return;
+    }
+
+    if (strcmp(type, "command") == 0) {
+        cJSON* cmd = cJSON_GetObjectItem(doc, "command");
+        if (cmd && cJSON_IsString(cmd) && _onCommandCb) {
+            _onCommandCb(cmd->valuestring);
+        }
+        cJSON_Delete(doc);
+        return;
+    }
+
+    if (_enableOTA) {
+        if (strcmp(type, "ota_start") == 0) {
+            cJSON* sz = cJSON_GetObjectItem(doc, "size");
+            if (sz) {
+                _otaSize = (size_t)sz->valuedouble;
+                _otaReceived = 0;
+                ota_begin(_otaSize);
+            }
+        } else if (strcmp(type, "ota_chunk") == 0 && ota_in_progress()) {
+            cJSON* b64 = cJSON_GetObjectItem(doc, "data");
+            if (b64) {
+                size_t dlen = _b64_decoded_len(b64->valuestring,
+                                               strlen(b64->valuestring));
+                if (dlen > 0) {
+                    auto* decoded = new uint8_t[dlen];
+                    _b64_decode(b64->valuestring, strlen(b64->valuestring), decoded);
+                    ota_write(decoded, dlen);
+                    _otaReceived += dlen;
+                    delete[] decoded;
+                }
+            }
+        } else if (strcmp(type, "ota_end") == 0) {
+            ota_end(_otaSize, _otaReceived);
+        }
+    }
+
+    cJSON_Delete(doc);
+}
