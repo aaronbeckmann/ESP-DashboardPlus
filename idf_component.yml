@@ -1,0 +1,7 @@
+## IDF Component Manager Manifest File
+version: "2.0.0"
+description: "Real-time web dashboard for ESP32 with WebSocket Secure (WSS) transport"
+url: "https://github.com/aaronbeckmann/ESP-DashboardPlus"
+dependencies:
+  idf:
+    version: ">=5.0.0"

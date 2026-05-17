@@ -1,0 +1,28 @@
+menu "ESP Dashboard Plus"
+
+config DASHBOARD_MAX_STR_LEN
+    int "Max string field length (chars)"
+    default 64
+    range 16 256
+    help
+        Maximum length for card string fields: id, title, value, unit, etc.
+        Larger values increase RAM per card slot.
+
+config DASHBOARD_MAX_CLIENTS
+    int "Max simultaneous WebSocket clients"
+    default 4
+    range 1 8
+    help
+        Maximum number of browser tabs / WebSocket connections served simultaneously.
+
+config DASHBOARD_PORT
+    int "HTTPS/WSS listen port"
+    default 443
+    range 1 65535
+
+config DASHBOARD_MAX_DROPDOWN_OPTS
+    int "Max options per dropdown card"
+    default 8
+    range 2 32
+
+endmenu

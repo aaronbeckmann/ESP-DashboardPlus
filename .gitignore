@@ -2,3 +2,8 @@
 .vscode
 src/dashboard_html.h
 src/.dashboard_hash
+
+# ESP-IDF component generated files
+certs/server.crt
+certs/server.key
+src/dashboard_html.c
