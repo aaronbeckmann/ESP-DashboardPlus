@@ -1,28 +1,27 @@
-cmake_minimum_required(VERSION 3.16)
-
-find_package(Python3 REQUIRED COMPONENTS Interpreter)
-
-# Generate TLS certificates if certs/server.crt or certs/server.key is missing
-execute_process(
-    COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/scripts/gen_cert.py"
-            "${CMAKE_CURRENT_SOURCE_DIR}/certs"
-    RESULT_VARIABLE _cert_result
-    ERROR_VARIABLE  _cert_error
-)
-if(NOT _cert_result EQUAL 0)
-    message(FATAL_ERROR "Certificate generation failed:\n${_cert_error}")
+# Guard: scripts may not exist yet (added in a later task)
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/scripts/gen_cert.py")
+    execute_process(
+        COMMAND ${PYTHON} "${CMAKE_CURRENT_SOURCE_DIR}/scripts/gen_cert.py"
+                "${CMAKE_CURRENT_SOURCE_DIR}/certs"
+        RESULT_VARIABLE _cert_result
+        ERROR_VARIABLE  _cert_error
+    )
+    if(NOT _cert_result EQUAL 0)
+        message(FATAL_ERROR "Certificate generation failed:\n${_cert_error}")
+    endif()
 endif()
 
-# Generate src/dashboard_html.c from extras/dashboard.html
-execute_process(
-    COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/scripts/html_to_header_idf.py"
-            "${CMAKE_CURRENT_SOURCE_DIR}/extras/dashboard.html"
-            "${CMAKE_CURRENT_SOURCE_DIR}/src/dashboard_html.c"
-    RESULT_VARIABLE _html_result
-    ERROR_VARIABLE  _html_error
-)
-if(NOT _html_result EQUAL 0)
-    message(FATAL_ERROR "HTML conversion failed:\n${_html_error}")
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/scripts/html_to_header_idf.py")
+    execute_process(
+        COMMAND ${PYTHON} "${CMAKE_CURRENT_SOURCE_DIR}/scripts/html_to_header_idf.py"
+                "${CMAKE_CURRENT_SOURCE_DIR}/extras/dashboard.html"
+                "${CMAKE_CURRENT_SOURCE_DIR}/src/dashboard_html.c"
+        RESULT_VARIABLE _html_result
+        ERROR_VARIABLE  _html_error
+    )
+    if(NOT _html_result EQUAL 0)
+        message(FATAL_ERROR "HTML conversion failed:\n${_html_error}")
+    endif()
 endif()
 
 idf_component_register(
