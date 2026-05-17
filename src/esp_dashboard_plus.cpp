@@ -18,7 +18,7 @@ static inline int64_t _millis() {
 // ─── Constructor / Destructor ────────────────────────────────────────────────
 
 ESPDashboardPlus::ESPDashboardPlus(const char* title)
-    : _cards(nullptr), _maxCards(0), _cardCount(0),
+    : _cards(nullptr), _maxCards(0),
       _groupCount(0), _server(nullptr),
       _enableOTA(true), _enableConsole(true),
       _lastHeartbeatMs(0),
@@ -58,7 +58,6 @@ esp_err_t ESPDashboardPlus::begin(const uint8_t* htmlData, size_t htmlSize,
     // Allocate card pool — single contiguous allocation
     _cards    = new DashboardCardEntry[maxCards];
     _maxCards = maxCards;
-    _cardCount = 0;
     cards_pool_init(_cards, _maxCards);
 
     // Start HTTPS + WSS server
@@ -480,7 +479,7 @@ DashboardCardEntry* ESPDashboardPlus::addButtonCard(const char* id, const char* 
     e->type = CardType::BUTTON;
     strncpy(e->id,    id,    sizeof(e->id)    - 1);
     strncpy(e->title, title, sizeof(e->title) - 1);
-    strncpy(e->data.action.label, label, sizeof(e->data.action.label) - 1);
+    strncpy(e->data.action.label, label, sizeof(e->data.action.label) - 1);  // BUTTON reuses action.label — see cards_to_cjson BUTTON case
     e->onButton = cb;
     return e;
 }
@@ -718,6 +717,7 @@ void ESPDashboardPlus::updateChartCard(const char* id, int seriesIndex, float va
     int off = seriesIndex * mp;
     int hi  = e->data.chart.headIdx;
     e->data.chart.data[off + hi % mp] = value;
+    // headIdx advances only when series 0 is updated — callers must update series 0 each tick
     if (seriesIndex == 0)
         e->data.chart.headIdx = (hi + 1) % mp;
 

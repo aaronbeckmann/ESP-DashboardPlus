@@ -286,7 +286,6 @@ public:
 private:
     DashboardCardEntry* _cards;
     size_t              _maxCards;
-    size_t              _cardCount;
 
     CardGroup _groups[8];
     int       _groupCount;

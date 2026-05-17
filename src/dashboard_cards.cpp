@@ -223,7 +223,7 @@ cJSON* cards_to_cjson(const DashboardCardEntry* e) {
         break;
 
     case CardType::BUTTON:
-        cJSON_AddStringToObject(cfg, "label",   e->data.action.label);
+        cJSON_AddStringToObject(cfg, "label",   e->data.action.label);  // BUTTON reuses action.label
         cJSON_AddStringToObject(cfg, "variant", variant_to_str(e->variant));
         break;
 
