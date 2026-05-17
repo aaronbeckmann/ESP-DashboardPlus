@@ -24,25 +24,26 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/scripts/html_to_header_idf.py")
     endif()
 endif()
 
+set(COMPONENT_SRCS
+    "src/esp_dashboard_plus.cpp"
+    "src/dashboard_server.cpp"
+    "src/dashboard_cards.cpp"
+    "src/dashboard_ota.cpp"
+)
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/dashboard_html.c")
+    list(APPEND COMPONENT_SRCS "src/dashboard_html.c")
+endif()
+
 idf_component_register(
-    SRCS
-        "src/esp_dashboard_plus.cpp"
-        "src/dashboard_server.cpp"
-        "src/dashboard_cards.cpp"
-        "src/dashboard_ota.cpp"
-        "src/dashboard_html.c"
+    SRCS ${COMPONENT_SRCS}
     INCLUDE_DIRS "include"
     PRIV_INCLUDE_DIRS "src"
-    REQUIRES
-        esp_https_server
-        cjson
-        esp_wifi
-        nvs_flash
-        esp_event
-        app_update
-        esp_timer
+    REQUIRES esp_https_server cjson esp_wifi nvs_flash esp_event app_update esp_timer
 )
 
-# Embed TLS certificates as binary symbols
-target_add_binary_data(${COMPONENT_LIB} "certs/server.crt" TEXT)
-target_add_binary_data(${COMPONENT_LIB} "certs/server.key" TEXT)
+# Embed TLS certificates as binary symbols (only when certs exist)
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/certs/server.crt" AND
+   EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/certs/server.key")
+    target_add_binary_data(${COMPONENT_LIB} "certs/server.crt" TEXT)
+    target_add_binary_data(${COMPONENT_LIB} "certs/server.key" TEXT)
+endif()
