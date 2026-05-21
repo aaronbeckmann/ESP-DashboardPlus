@@ -15,6 +15,10 @@ void server_stop(httpd_handle_t handle);
 // Safe to call from any task — uses httpd_queue_work internally.
 void server_broadcast(httpd_handle_t handle, const char* json);
 
+// Send JSON to a single client asynchronously (via httpd_queue_work).
+// Safe to call from any context including the WS upgrade handler.
+void server_send_to_fd_async(httpd_handle_t handle, int fd, const char* json);
+
 // Send JSON to a single client synchronously.
 // Must be called from the server task (e.g., inside a URI handler).
 void server_send_to_client(httpd_req_t* req, const char* json);

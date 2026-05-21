@@ -1,5 +1,14 @@
 menu "ESP Dashboard Plus"
 
+config DASHBOARD_USE_HTTP
+    bool "Use plain HTTP/WS instead of HTTPS/WSS"
+    default n
+    help
+        When enabled the dashboard is served over plain HTTP and WebSocket
+        (no TLS).  Useful during development to avoid self-signed certificate
+        issues in browsers.
+        WARNING: Traffic is unencrypted.  Do not use in production.
+
 config DASHBOARD_MAX_STR_LEN
     int "Max string field length (chars)"
     default 64
@@ -16,9 +25,13 @@ config DASHBOARD_MAX_CLIENTS
         Maximum number of browser tabs / WebSocket connections served simultaneously.
 
 config DASHBOARD_PORT
-    int "HTTPS/WSS listen port"
+    int "Listen port"
+    default 80 if DASHBOARD_USE_HTTP
     default 443
     range 1 65535
+    help
+        TCP port the dashboard server listens on.
+        Defaults to 80 (HTTP) or 443 (HTTPS).
 
 config DASHBOARD_MAX_DROPDOWN_OPTS
     int "Max options per dropdown card"
