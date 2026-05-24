@@ -1,0 +1,3 @@
+# Required: enables httpd_ws_frame_t and related WebSocket API used in dashboard_server.cpp
+CONFIG_HTTPD_WS_SUPPORT=y
+CONFIG_ESP_HTTPS_SERVER_ENABLE=y

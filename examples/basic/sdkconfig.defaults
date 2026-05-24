@@ -1,0 +1,5 @@
+# Required: enables httpd_ws_frame_t, httpd_ws_send_frame, httpd_ws_get_fd_info, etc.
+CONFIG_HTTPD_WS_SUPPORT=y
+
+# Required for HTTPS/WSS mode (default). Set CONFIG_DASHBOARD_USE_HTTP=y to skip TLS.
+CONFIG_ESP_HTTPS_SERVER_ENABLE=y

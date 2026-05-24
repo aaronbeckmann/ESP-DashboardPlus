@@ -1,8 +1,12 @@
-# Guard: scripts may not exist yet (added in a later task)
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/scripts/gen_cert.py")
+# Support being included from an external thin wrapper (caller sets LIB_DIR first).
+# When used directly as a standalone component, LIB_DIR defaults to this file's directory.
+if(NOT DEFINED LIB_DIR)
+    set(LIB_DIR "${CMAKE_CURRENT_LIST_DIR}")
+endif()
+
+if(EXISTS "${LIB_DIR}/scripts/gen_cert.py")
     execute_process(
-        COMMAND ${PYTHON} "${CMAKE_CURRENT_SOURCE_DIR}/scripts/gen_cert.py"
-                "${CMAKE_CURRENT_SOURCE_DIR}/certs"
+        COMMAND ${PYTHON} "${LIB_DIR}/scripts/gen_cert.py" "${LIB_DIR}/certs"
         RESULT_VARIABLE _cert_result
         ERROR_VARIABLE  _cert_error
     )
@@ -11,11 +15,11 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/scripts/gen_cert.py")
     endif()
 endif()
 
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/scripts/html_to_header_idf.py")
+if(EXISTS "${LIB_DIR}/scripts/html_to_header_idf.py")
     execute_process(
-        COMMAND ${PYTHON} "${CMAKE_CURRENT_SOURCE_DIR}/scripts/html_to_header_idf.py"
-                "${CMAKE_CURRENT_SOURCE_DIR}/extras/dashboard.html"
-                "${CMAKE_CURRENT_SOURCE_DIR}/src/dashboard_html.c"
+        COMMAND ${PYTHON} "${LIB_DIR}/scripts/html_to_header_idf.py"
+                "${LIB_DIR}/extras/dashboard.html"
+                "${LIB_DIR}/src/dashboard_html.c"
         RESULT_VARIABLE _html_result
         ERROR_VARIABLE  _html_error
     )
@@ -25,25 +29,31 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/scripts/html_to_header_idf.py")
 endif()
 
 set(COMPONENT_SRCS
-    "src/esp_dashboard_plus.cpp"
-    "src/dashboard_server.cpp"
-    "src/dashboard_cards.cpp"
-    "src/dashboard_ota.cpp"
+    "${LIB_DIR}/src/esp_dashboard_plus.cpp"
+    "${LIB_DIR}/src/dashboard_server.cpp"
+    "${LIB_DIR}/src/dashboard_cards.cpp"
+    "${LIB_DIR}/src/dashboard_ota.cpp"
 )
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/dashboard_html.c")
-    list(APPEND COMPONENT_SRCS "src/dashboard_html.c")
+if(EXISTS "${LIB_DIR}/src/dashboard_html.c")
+    list(APPEND COMPONENT_SRCS "${LIB_DIR}/src/dashboard_html.c")
+endif()
+
+# IDF 5.x ships cJSON as 'json'; IDF 6.x renamed it to 'cjson'
+if(IDF_VERSION_MAJOR LESS 6)
+    set(_CJSON_COMPONENT json)
+else()
+    set(_CJSON_COMPONENT cjson)
 endif()
 
 idf_component_register(
-    SRCS ${COMPONENT_SRCS}
-    INCLUDE_DIRS "include"
-    PRIV_INCLUDE_DIRS "src"
-    REQUIRES esp_https_server cjson esp_wifi nvs_flash esp_event app_update esp_timer
+    SRCS              ${COMPONENT_SRCS}
+    INCLUDE_DIRS      "${LIB_DIR}/include"
+    PRIV_INCLUDE_DIRS "${LIB_DIR}/src"
+    REQUIRES          esp_https_server ${_CJSON_COMPONENT} esp_wifi nvs_flash esp_event app_update esp_timer
 )
 
-# Embed TLS certificates as binary symbols (only when certs exist)
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/certs/server.crt" AND
-   EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/certs/server.key")
-    target_add_binary_data(${COMPONENT_LIB} "certs/server.crt" TEXT)
-    target_add_binary_data(${COMPONENT_LIB} "certs/server.key" TEXT)
+if(EXISTS "${LIB_DIR}/certs/server.crt" AND
+   EXISTS "${LIB_DIR}/certs/server.key")
+    target_add_binary_data(${COMPONENT_LIB} "${LIB_DIR}/certs/server.crt" TEXT)
+    target_add_binary_data(${COMPONENT_LIB} "${LIB_DIR}/certs/server.key" TEXT)
 endif()
